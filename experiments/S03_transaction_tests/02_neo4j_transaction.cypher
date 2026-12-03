@@ -93,7 +93,4 @@ RETURN o.code AS order_code, p.stock_quantity AS restored_stock;
 MATCH (o:N3DemoOrder {code: 'ORD-001'})-[r:CONTAINS]->(p:N3DemoProduct)
 RETURN o.code, o.status, p.stock_quantity;
 
-// Dọn dẹp sau demo (bỏ comment nếu muốn xóa dữ liệu demo):
-// MATCH (p:N3DemoProduct) DETACH DELETE p;
-// MATCH (o:N3DemoOrder) DETACH DELETE o;
-// DROP CONSTRAINT n3_order_code_unique IF EXISTS;
+

@@ -57,7 +57,7 @@ SELECT * FROM n3_demo_products;
 START TRANSACTION;
 
 -- 1.1 Khóa bi quan dòng sản phẩm và kiểm tra tồn kho
-SELECT id, stock_quantity FROM n3_demo_products WHERE id = 1 FOR UPDATE;
+SELECT id, stock_quantity FROM n3_demo_products WHERE id = 1 LIMIT 1 FOR UPDATE;
 
 -- 1.2 Tạo đơn hàng mới
 INSERT INTO n3_demo_orders (order_code, user_id, total_money)
@@ -139,20 +139,16 @@ SELECT * FROM n3_demo_orders WHERE order_code = 'ORD-FAIL';
 START TRANSACTION;
 
 -- 3.1 Khóa dòng đơn hàng bằng FOR UPDATE để ngăn hủy trùng 2 lần
-SELECT id, status FROM n3_demo_orders WHERE order_code = 'ORD-001' FOR UPDATE;
+SELECT id, status FROM n3_demo_orders WHERE order_code = 'ORD-001' LIMIT 1 FOR UPDATE;
 
--- 3.2 Đổi trạng thái đơn hàng sang cancelled (chỉ khi đang pending)
-UPDATE n3_demo_orders
-SET status = 'cancelled'
-WHERE order_code = 'ORD-001' AND status = 'pending';
-SET @affected_orders = ROW_COUNT();
-
--- 3.3 Hoàn lại số lượng tồn kho tương ứng chi tiết đơn (chỉ chạy khi đơn vừa chuyển sang cancelled)
-UPDATE n3_demo_products p
-JOIN n3_demo_order_details od ON od.product_id = p.id
-JOIN n3_demo_orders o ON o.id = od.order_id
-SET p.stock_quantity = p.stock_quantity + od.quantity
-WHERE o.order_code = 'ORD-001' AND @affected_orders > 0;
+-- 3.2 Đổi trạng thái đơn hàng sang cancelled và hoàn tồn kho trong cùng 1 câu lệnh nguyên tử
+-- (chỉ khớp khi đơn đang pending -> chạy lặp lại lần 2 sẽ ảnh hưởng 0 dòng, chống hoàn kho trùng)
+UPDATE n3_demo_orders o
+JOIN n3_demo_order_details od ON od.order_id = o.id
+JOIN n3_demo_products p ON p.id = od.product_id
+SET o.status = 'cancelled',
+    p.stock_quantity = p.stock_quantity + od.quantity
+WHERE o.order_code = 'ORD-001' AND o.status = 'pending';
 
 COMMIT;
 
@@ -161,5 +157,4 @@ COMMIT;
 SELECT * FROM n3_demo_products WHERE id = 1;
 SELECT * FROM n3_demo_orders WHERE order_code = 'ORD-001';
 
--- Dọn dẹp sau demo (bỏ comment nếu muốn xóa DB demo):
--- DROP DATABASE IF EXISTS greenmart_n3_transaction_demo;
+
